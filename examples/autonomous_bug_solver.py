@@ -36,7 +36,7 @@ from agents.orchestration.workflow import StepType, WorkflowStep
 from agents.state import InMemoryStateStore
 
 # Configure Hanzo backend
-HANZO_ROUTER_URL = os.getenv("HANZO_ROUTER_URL", "http://localhost:4000/v1")
+HANZO_ROUTER_URL = os.getenv("HANZO_ROUTER_URL", "https://api.hanzo.ai/v1")
 HANZO_API_KEY = os.getenv("HANZO_API_KEY", "sk-1234")
 
 
@@ -48,7 +48,7 @@ class HanzoModelProvider(ModelProvider):
 
     def get_model(self, model_name: str | None) -> Model:
         return OpenAIChatCompletionsModel(
-            model=model_name or "gpt-4",
+            model=model_name or "zen",
             openai_client=self.client,
         )
 
@@ -214,7 +214,7 @@ bug_analyzer = Agent(
     
     Be thorough and systematic in your analysis.""",
     tools=[analyze_stack_trace, read_file, search_codebase],
-    model=model_provider.get_model("gpt-4"),
+    model=model_provider.get_model("zen"),
 )
 
 # Code Reader Agent
@@ -229,7 +229,7 @@ code_reader = Agent(
     
     Focus on understanding the code's intent and implementation.""",
     tools=[read_file, search_codebase],
-    model=model_provider.get_model("gpt-3.5-turbo"),  # Faster for simple reading tasks
+    model=model_provider.get_model("zen"),
 )
 
 # Solution Designer Agent
@@ -244,7 +244,7 @@ solution_designer = Agent(
     
     Think about edge cases, performance, and maintainability.""",
     tools=[read_file],
-    model=model_provider.get_model("gpt-4"),
+    model=model_provider.get_model("zen"),
 )
 
 # Code Fixer Agent
@@ -259,7 +259,7 @@ code_fixer = Agent(
     
     Always test your fixes and handle edge cases.""",
     tools=[read_file, write_file, fix_and_test],
-    model=model_provider.get_model("gpt-4"),
+    model=model_provider.get_model("zen"),
 )
 
 # Test Writer Agent
@@ -274,7 +274,7 @@ test_writer = Agent(
     
     Write clear, maintainable tests with good coverage.""",
     tools=[read_file, write_file, run_tests],
-    model=model_provider.get_model("gpt-3.5-turbo"),
+    model=model_provider.get_model("zen"),
 )
 
 # Quality Reviewer Agent
@@ -290,7 +290,7 @@ quality_reviewer = Agent(
     
     Be constructive but thorough in your review.""",
     tools=[read_file, run_tests],
-    model=model_provider.get_model("gpt-4"),
+    model=model_provider.get_model("zen"),
 )
 
 

@@ -100,6 +100,7 @@ def test_autonomous_bug_solver_wires_hanzo_provider_and_workflow_steps() -> None
     for node in abs_mod.bug_solver_network.nodes.values():
         assert isinstance(node.agent.model, OpenAIChatCompletionsModel)
         assert node.agent.model._client is abs_mod.model_provider.client
+        assert node.agent.model.model == "zen"
 
     primary_steps = [
         abs_mod.analyze_step,
