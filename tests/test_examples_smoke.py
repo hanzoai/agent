@@ -37,17 +37,31 @@ def test_all_python_examples_compile() -> None:
     "module_name",
     [
         "examples.basic.hello_world",
-        "examples.basic.stream_text",
         "examples.agent_patterns.agents_as_tools",
         "examples.agent_patterns.deterministic",
         "examples.agent_patterns.routing",
-        "examples.handoffs.message_filter",
-        "examples.handoffs.message_filter_streaming",
-        "examples.customer_service.main",
         "examples.hanzo_backend_example",
         "examples.network_example",
         "examples.autonomous_bug_solver",
         "examples.research_bot.main",
+        "examples.research_bot.manager",
+        "examples.research_bot.printer",
+        "examples.research_bot.agents.planner_agent",
+        "examples.research_bot.agents.search_agent",
+        "examples.research_bot.agents.writer_agent",
+        "examples.basic.agent_lifecycle_example",
+        "examples.basic.dynamic_system_prompt",
+        "examples.basic.lifecycle_example",
+        "examples.basic.stream_items",
+        "examples.basic.stream_text",
+        "examples.agent_patterns.input_guardrails",
+        "examples.agent_patterns.llm_as_a_judge",
+        "examples.agent_patterns.output_guardrails",
+        "examples.customer_service.main",
+        "examples.handoffs.message_filter",
+        "examples.handoffs.message_filter_streaming",
+        "examples.tools.file_search",
+        "examples.tools.web_search",
     ],
 )
 def test_example_modules_import_cleanly(module_name: str) -> None:
@@ -247,3 +261,74 @@ async def test_solve_bug_refines_when_quality_reviewer_requests_changes(
     assert "QualityReviewer" in (rejected_result.error or "")
     assert len(called_agents) == 8
 
+
+
+
+@pytest.mark.parametrize(
+    "module_name",
+    [
+        "examples.model_providers.custom_example_agent",
+        "examples.model_providers.custom_example_global",
+        "examples.model_providers.custom_example_provider",
+    ],
+)
+def test_custom_provider_examples_import_with_env(
+    monkeypatch: pytest.MonkeyPatch,
+    module_name: str,
+) -> None:
+    """Verify custom model provider examples import when required env vars are set."""
+    monkeypatch.setenv("EXAMPLE_BASE_URL", "http://localhost:11434/v1")
+    monkeypatch.setenv("EXAMPLE_API_KEY", "test-key")
+    monkeypatch.setenv("EXAMPLE_MODEL_NAME", "test-model")
+    mod = importlib.import_module(module_name)
+    assert mod is not None
+
+
+def test_computer_use_example_import_or_skip() -> None:
+    """Verify computer_use example imports cleanly when optional playwright is installed."""
+    pytest.importorskip("playwright")
+    mod = importlib.import_module("examples.tools.computer_use")
+    assert mod is not None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "module_name",
+    [
+        "examples.basic.hello_world",
+        "examples.basic.dynamic_system_prompt",
+        "examples.basic.lifecycle_example",
+        "examples.agent_patterns.deterministic",
+        "examples.agent_patterns.parallelization",
+        "examples.agent_patterns.agents_as_tools",
+        "examples.handoffs.message_filter",
+        "examples.tools.web_search",
+        "examples.tools.file_search",
+    ],
+)
+async def test_example_main_runs_with_mocked_runner(
+    monkeypatch: pytest.MonkeyPatch,
+    module_name: str,
+) -> None:
+    """Verify example entrypoints execute cleanly when Runner.run is mocked."""
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    from agents import Runner
+
+    mod = importlib.import_module(module_name)
+    assert hasattr(mod, "main"), f"{module_name} missing main()"
+
+    if hasattr(mod, "OutlineCheckerOutput"):
+        gate_output = mod.OutlineCheckerOutput(good_quality=True, is_scifi=True)
+    else:
+        gate_output = SimpleNamespace(good_quality=True, needs_changes=False)
+    mock_result = SimpleNamespace(
+        final_output=gate_output,
+        new_items=[],
+        last_agent=SimpleNamespace(name="MockAgent"),
+        to_input_list=lambda: [{"role": "user", "content": "test"}],
+        final_output_as=lambda _cls: gate_output,
+    )
+    monkeypatch.setattr(Runner, "run", AsyncMock(return_value=mock_result))
+    monkeypatch.setattr("builtins.input", lambda *_args, **_kwargs: "test prompt")
+    await mod.main()
