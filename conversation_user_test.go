@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/hanzoai/orm"
+	"hanzo.ai/orm"
 )
 
 // legacy writes a conversation as the store kept one before users were: a row
