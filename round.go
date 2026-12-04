@@ -11,8 +11,8 @@ import (
 	"time"
 
 	openai "github.com/hanzoai/go-openai"
-	"github.com/hanzoai/orm"
-	"github.com/zap-proto/zip"
+	"hanzo.ai/orm"
+	"zap-proto.io/zip"
 )
 
 // ── request / response ──────────────────────────────────────────────────────────

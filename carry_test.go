@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/hanzoai/orm"
+	"hanzo.ai/orm"
 )
 
 // The share index an earlier agent kept in {dataDir}/shares.db is carried into the

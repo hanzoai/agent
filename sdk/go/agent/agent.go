@@ -19,9 +19,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/hanzoai/agent/sdk/go/ai"
-	"github.com/hanzoai/agent/sdk/go/client"
-	"github.com/hanzoai/agent/sdk/go/types"
+	"hanzo.ai/agent/sdk/go/ai"
+	"hanzo.ai/agent/sdk/go/client"
+	"hanzo.ai/agent/sdk/go/types"
 )
 
 type executionContextKey struct{}

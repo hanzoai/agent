@@ -8,9 +8,9 @@ import (
 	"time"
 
 	openai "github.com/hanzoai/go-openai"
-	"github.com/hanzoai/orm"
+	"hanzo.ai/orm"
 	luxlog "github.com/luxfi/log"
-	"github.com/zap-proto/zip"
+	"zap-proto.io/zip"
 )
 
 // listed is the caller's conversations as the list answers them; archived asks

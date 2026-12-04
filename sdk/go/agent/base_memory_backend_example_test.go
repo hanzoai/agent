@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/hanzoai/agent/sdk/go/agent"
+	"hanzo.ai/agent/sdk/go/agent"
 )
 
 // Keeping an agent's memory in Hanzo Base. Import agent_memory.collection.json

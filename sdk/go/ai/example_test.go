@@ -6,7 +6,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/hanzoai/agent/sdk/go/ai"
+	"hanzo.ai/agent/sdk/go/ai"
 )
 
 // One prompt, one answer. A nil config reads the environment, so HANZO_API_KEY

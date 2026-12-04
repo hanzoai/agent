@@ -36,7 +36,7 @@ jobs:
     env:
       # Only the two modules not served by proxy.golang.org; public modules stay
       # verified against sum.golang.org.
-      GOPRIVATE: github.com/luxfi/crypto,github.com/zap-proto/mcp
+      GOPRIVATE: github.com/luxfi/crypto,github.com/zap-proto/*,zap-proto.io/*,hanzo.ai/*
     steps:
       - uses: actions/checkout@v4
 

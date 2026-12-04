@@ -30,7 +30,7 @@ import (
 
 	openai "github.com/hanzoai/go-openai"
 	luxlog "github.com/luxfi/log"
-	"github.com/zap-proto/zip"
+	"zap-proto.io/zip"
 )
 
 // Completer runs one chat completion (with tools) and returns the parsed
