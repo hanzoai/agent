@@ -2,12 +2,15 @@ package agent
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"net/http"
+	"path/filepath"
 	"testing"
 
 	"hanzo.ai/orm"
+	_ "hanzo.ai/sqlite"
 )
 
 // legacy writes a conversation as the store kept one before users were: a row
@@ -294,5 +297,43 @@ func TestOrgsThatDifferInCaseShareNothing(t *testing.T) {
 	}
 	if got := listed(t, app, low, false); len(got) != 1 || got[0].ID != conv {
 		t.Fatalf("acme lists %v; want its one", ids(got))
+	}
+}
+
+// A host that closes an idle *sql.DB out from under the store cache must not
+// wedge the org in `sql: database is closed`: the next operation evicts the
+// stale cache slot and re-opens through s.open.
+func TestStoreReopensClosedHostDB(t *testing.T) {
+	ctx := context.Background()
+	dbPath := filepath.Join(t.TempDir(), "acme.db")
+	var current *sql.DB
+	s := newStore("", func(org string) (*sql.DB, error) {
+		raw, err := sql.Open("sqlite", dbPath)
+		if err != nil {
+			return nil, err
+		}
+		if _, err := orm.AdaptSQL(raw); err != nil {
+			_ = raw.Close()
+			return nil, err
+		}
+		current = raw
+		return current, nil
+	}, nil)
+	defer s.closeAll()
+
+	conv, err := s.loadOrCreateConversation(ctx, "acme", "alice", "", "hello")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Simulate host idle eviction closing the underlying *sql.DB.
+	if err := current.Close(); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.listConversations(ctx, "acme", false, func(cv *Conversation) bool { return owns(cv, "alice") })
+	if err != nil {
+		t.Fatalf("listConversations after host close: %v", err)
+	}
+	if len(got) != 1 || got[0].Id() != conv.Id() {
+		t.Fatalf("listConversations = %+v, want [%s]", got, conv.Id())
 	}
 }

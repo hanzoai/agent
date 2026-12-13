@@ -129,6 +129,35 @@ func (s *store) dbFor(org string) (orm.DB, error) {
 	return db, nil
 }
 
+func isDBClosed(err error) bool {
+	return err != nil && strings.Contains(err.Error(), "database is closed")
+}
+
+// withOrgDB runs fn against org's DB, invalidating and reopening once through
+// s.open if a host evicted and closed the cached *sql.DB handle.
+func (s *store) withOrgDB(org string, fn func(orm.DB) error) error {
+	db, err := s.dbFor(org)
+	if err != nil {
+		return err
+	}
+	err = fn(db)
+	if s.open == nil || !isDBClosed(err) {
+		return err
+	}
+	if slug, serr := orgSlug(org); serr == nil {
+		s.mu.Lock()
+		if cur, ok := s.byOrg[slug]; ok && cur == db {
+			delete(s.byOrg, slug)
+		}
+		s.mu.Unlock()
+	}
+	db, err = s.dbFor(org)
+	if err != nil {
+		return err
+	}
+	return fn(db)
+}
+
 // memberless counts an org's conversations recorded with no member. A row
 // written before users were kept has no `user` key at all, which a JSON filter
 // on "" does not match, so the rows are read and counted here.
@@ -207,67 +236,73 @@ func (s *store) loadOrCreateConversation(ctx context.Context, org, user, id, tit
 	if strings.TrimSpace(user) == "" {
 		return nil, errNoMember
 	}
-	db, err := s.dbFor(org)
-	if err != nil {
-		return nil, err
-	}
-	if id = strings.TrimSpace(id); id != "" {
-		conv, gerr := orm.Get[Conversation](db, id)
-		if gerr == nil && conv.Org == org && owns(conv, user) {
-			return conv, nil
+	var out *Conversation
+	err := s.withOrgDB(org, func(db orm.DB) error {
+		if trimmed := strings.TrimSpace(id); trimmed != "" {
+			conv, gerr := orm.Get[Conversation](db, trimmed)
+			if gerr == nil && conv.Org == org && owns(conv, user) {
+				out = conv
+				return nil
+			}
+			if gerr != nil && !errors.Is(gerr, orm.ErrNotFound) {
+				return gerr
+			}
 		}
-		if gerr != nil && !errors.Is(gerr, orm.ErrNotFound) {
-			return nil, gerr
+		conv := orm.New[Conversation](db)
+		conv.SetId(newID())
+		conv.Org = org
+		conv.User = strings.TrimSpace(user)
+		conv.Title = clampTitle(title)
+		if err := conv.CreateCtx(ctx); err != nil {
+			return err
 		}
-	}
-	conv := orm.New[Conversation](db)
-	conv.SetId(newID())
-	conv.Org = org
-	conv.User = strings.TrimSpace(user)
-	conv.Title = clampTitle(title)
-	if err := conv.CreateCtx(ctx); err != nil {
-		return nil, err
-	}
-	return conv, nil
+		out = conv
+		return nil
+	})
+	return out, err
 }
 
 // appendMessage persists one turn in a conversation. model is the model whose
 // completion the turn is, or "" for a turn a caller wrote.
 func (s *store) appendMessage(ctx context.Context, org, convID, role, content, model string, toolCalls json.RawMessage) (*Message, error) {
-	db, err := s.dbFor(org)
-	if err != nil {
-		return nil, err
-	}
-	m := orm.New[Message](db)
-	m.SetId(newID())
-	m.ConversationId = convID
-	m.Org = org
-	m.Role = role
-	m.Content = content
-	m.Producer = model
-	m.ToolCalls = toolCalls
-	if err := m.CreateCtx(ctx); err != nil {
-		return nil, err
-	}
-	return m, nil
+	var out *Message
+	err := s.withOrgDB(org, func(db orm.DB) error {
+		m := orm.New[Message](db)
+		m.SetId(newID())
+		m.ConversationId = convID
+		m.Org = org
+		m.Role = role
+		m.Content = content
+		m.Producer = model
+		m.ToolCalls = toolCalls
+		if err := m.CreateCtx(ctx); err != nil {
+			return err
+		}
+		out = m
+		return nil
+	})
+	return out, err
 }
 
 // listConversations returns the conversations of the org that pass keep, those
 // archived or those not: pinned first, then most recently spoken in.
 func (s *store) listConversations(ctx context.Context, org string, archived bool, keep func(*Conversation) bool) ([]*Conversation, error) {
-	db, err := s.dbFor(org)
-	if err != nil {
-		return nil, err
-	}
-	all, err := orm.TypedQuery[Conversation](db).GetAll(ctx)
-	if err != nil {
-		return nil, err
-	}
-	items := all[:0]
-	for _, cv := range all {
-		if cv.Org == org && keep(cv) && cv.Archived == archived {
-			items = append(items, cv)
+	var items []*Conversation
+	err := s.withOrgDB(org, func(db orm.DB) error {
+		all, err := orm.TypedQuery[Conversation](db).GetAll(ctx)
+		if err != nil {
+			return err
 		}
+		items = all[:0]
+		for _, cv := range all {
+			if cv.Org == org && keep(cv) && cv.Archived == archived {
+				items = append(items, cv)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 	sort.SliceStable(items, func(i, j int) bool {
 		if items[i].Pinned != items[j].Pinned {
@@ -350,35 +385,44 @@ func (s *store) deleteConversation(ctx context.Context, org, user, convID string
 // round began, so a rename, pin or archive made while the model answered
 // stands, and a thread deleted meanwhile stays deleted.
 func (s *store) touch(ctx context.Context, org, convID string) (bool, error) {
-	db, err := s.dbFor(org)
-	if err != nil {
-		return false, err
-	}
-	conv, err := orm.Get[Conversation](db, convID)
-	if errors.Is(err, orm.ErrNotFound) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	return true, conv.UpdateCtx(ctx)
+	var found bool
+	err := s.withOrgDB(org, func(db orm.DB) error {
+		conv, err := orm.Get[Conversation](db, convID)
+		if errors.Is(err, orm.ErrNotFound) {
+			found = false
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		found = true
+		return conv.UpdateCtx(ctx)
+	})
+	return found, err
 }
 
 // conversationMessages returns a conversation the caller reads (reads) and its
 // messages in chronological order. Any other is not found.
 func (s *store) conversationMessages(ctx context.Context, org, user string, super bool, convID string) (*Conversation, []*Message, error) {
-	db, err := s.dbFor(org)
-	if err != nil {
-		return nil, nil, err
-	}
-	conv, err := orm.Get[Conversation](db, convID)
-	if err != nil {
-		return nil, nil, err
-	}
-	if conv.Org != org || !reads(conv, user, super) {
-		return nil, nil, orm.ErrNotFound
-	}
-	items, err := orm.TypedQuery[Message](db).Filter("ConversationId=", convID).GetAll(ctx)
+	var (
+		conv  *Conversation
+		items []*Message
+	)
+	err := s.withOrgDB(org, func(db orm.DB) error {
+		c, err := orm.Get[Conversation](db, convID)
+		if err != nil {
+			return err
+		}
+		if c.Org != org || !reads(c, user, super) {
+			return orm.ErrNotFound
+		}
+		msgs, err := orm.TypedQuery[Message](db).Filter("ConversationId=", convID).GetAll(ctx)
+		if err != nil {
+			return err
+		}
+		conv, items = c, msgs
+		return nil
+	})
 	if err != nil {
 		return nil, nil, err
 	}

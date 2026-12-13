@@ -186,18 +186,25 @@ func (s *store) ownedConversation(org, user, convID string) (orm.DB, *Conversati
 	if user == "" {
 		return nil, nil, orm.ErrNotFound
 	}
-	db, err := s.dbFor(org)
+	var (
+		outDB orm.DB
+		conv  *Conversation
+	)
+	err := s.withOrgDB(org, func(db orm.DB) error {
+		c, gerr := orm.Get[Conversation](db, strings.TrimSpace(convID))
+		if gerr != nil {
+			return gerr
+		}
+		if c.Org != org || !owns(c, user) {
+			return orm.ErrNotFound
+		}
+		outDB, conv = db, c
+		return nil
+	})
 	if err != nil {
 		return nil, nil, err
 	}
-	conv, err := orm.Get[Conversation](db, strings.TrimSpace(convID))
-	if err != nil {
-		return nil, nil, err
-	}
-	if conv.Org != org || !owns(conv, user) {
-		return nil, nil, orm.ErrNotFound
-	}
-	return db, conv, nil
+	return outDB, conv, nil
 }
 
 // createShare makes a read-only link to a conversation the member owns and
