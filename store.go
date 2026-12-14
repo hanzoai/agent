@@ -71,16 +71,29 @@ func newID() string {
 	return fmt.Sprintf("%019d-%06d", time.Now().UnixNano(), idSeq.Add(1)%1000000)
 }
 
+type cachedDB struct {
+	raw *sql.DB // non-nil when borrowed from host via Deps.Open / Deps.Shares
+	db  orm.DB
+}
+
 // store is the lazily-opened, cached set of per-org orm.DBs. Each org's SQLite
 // file is opened (and its schema auto-migrated) exactly once, at
 // {dataDir}/orgs/{slug}/agent.db. Isolation is PHYSICAL: a distinct org resolves
 // to a distinct file, so a query in one can never reach another's rows.
+//
+// When the host supplies Deps.Open / Deps.Shares (e.g. cloud.OrgStore), the
+// host owns the *sql.DB lifecycle and may evict idle handles or swap handles on
+// lease handover. dbFor / index therefore always consult the host hook on every
+// call (refreshing its idle clock) and cache the adapted orm.DB only for the
+// matching *sql.DB pointer so an evicted/closed handle is never reused.
 type store struct {
 	dataDir string
 	mu      sync.Mutex
-	byOrg   map[string]orm.DB
+	byOrg   map[string]cachedDB
+	logged  map[string]bool
 	// keys is the share index, {dataDir}/shares.db (share.go), opened on first use.
-	keys orm.DB
+	keys    cachedDB
+	carried bool
 	// open and shares are the host's databases (Deps.Open, Deps.Shares); nil means
 	// agent's own files under dataDir.
 	open   func(org string) (*sql.DB, error)
@@ -88,7 +101,13 @@ type store struct {
 }
 
 func newStore(dataDir string, open func(string) (*sql.DB, error), shares func() (*sql.DB, error)) *store {
-	return &store{dataDir: dataDir, byOrg: map[string]orm.DB{}, open: open, shares: shares}
+	return &store{
+		dataDir: dataDir,
+		byOrg:   map[string]cachedDB{},
+		logged:  map[string]bool{},
+		open:    open,
+		shares:  shares,
+	}
 }
 
 // dbFor returns the org's DB, opening + migrating it on first use.
@@ -97,34 +116,54 @@ func (s *store) dbFor(org string) (orm.DB, error) {
 	if err != nil {
 		return nil, err
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if db, ok := s.byOrg[slug]; ok {
-		return db, nil
-	}
-	var db orm.DB
 	if s.open != nil {
+		// Always ask the host for the current live *sql.DB so idle-eviction
+		// tracking stays warm and an evicted or handed-over handle is replaced.
 		raw, err := s.open(org)
 		if err != nil {
 			return nil, fmt.Errorf("agent: open org db: %w", err)
 		}
-		if db, err = orm.AdaptSQL(raw); err != nil {
-			return nil, fmt.Errorf("agent: open org db: %w", err)
+		s.mu.Lock()
+		if entry, ok := s.byOrg[slug]; ok && entry.raw == raw && entry.db != nil {
+			db := entry.db
+			s.mu.Unlock()
+			return db, nil
 		}
-	} else {
-		path := filepath.Join(s.dataDir, "orgs", slug, "agent.db")
-		var err error
-		db, err = orm.OpenSQLite(&ormdb.SQLiteDBConfig{
-			Path:   path,
-			Config: ormdb.SQLiteConfig{BusyTimeout: 5000, JournalMode: "WAL"},
-		})
+		db, err := orm.AdaptSQL(raw)
 		if err != nil {
+			s.mu.Unlock()
 			return nil, fmt.Errorf("agent: open org db: %w", err)
 		}
+		s.byOrg[slug] = cachedDB{raw: raw, db: db}
+		firstLog := !s.logged[slug]
+		s.logged[slug] = true
+		s.mu.Unlock()
+		if firstLog {
+			if n, err := memberless(db); err == nil && n > 0 {
+				luxlog.Default().Info("agent: conversations recorded with no member open for nobody but a SuperAdmin", "org", slug, "count", n)
+			}
+		}
+		return db, nil
 	}
-	s.byOrg[slug] = db
-	if n, err := memberless(db); err == nil && n > 0 {
-		luxlog.Default().Info("agent: conversations recorded with no member open for nobody but a SuperAdmin", "org", slug, "count", n)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if entry, ok := s.byOrg[slug]; ok && entry.db != nil {
+		return entry.db, nil
+	}
+	path := filepath.Join(s.dataDir, "orgs", slug, "agent.db")
+	db, err := orm.OpenSQLite(&ormdb.SQLiteDBConfig{
+		Path:   path,
+		Config: ormdb.SQLiteConfig{BusyTimeout: 5000, JournalMode: "WAL"},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("agent: open org db: %w", err)
+	}
+	s.byOrg[slug] = cachedDB{db: db}
+	if !s.logged[slug] {
+		s.logged[slug] = true
+		if n, err := memberless(db); err == nil && n > 0 {
+			luxlog.Default().Info("agent: conversations recorded with no member open for nobody but a SuperAdmin", "org", slug, "count", n)
+		}
 	}
 	return db, nil
 }
@@ -151,17 +190,19 @@ func (s *store) closeAll() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var first error
-	for k, db := range s.byOrg {
-		if err := db.Close(); err != nil && first == nil {
-			first = err
+	for k, entry := range s.byOrg {
+		if entry.db != nil {
+			if err := entry.db.Close(); err != nil && first == nil {
+				first = err
+			}
 		}
 		delete(s.byOrg, k)
 	}
-	if s.keys != nil {
-		if err := s.keys.Close(); err != nil && first == nil {
+	if s.keys.db != nil {
+		if err := s.keys.db.Close(); err != nil && first == nil {
 			first = err
 		}
-		s.keys = nil
+		s.keys = cachedDB{}
 	}
 	return first
 }

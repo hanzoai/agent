@@ -35,7 +35,6 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
-	"database/sql"
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
@@ -145,35 +144,49 @@ func viewerID(org, share, user string) string {
 }
 
 // index returns the share index — hash → org, and the viewers — opening it on
-// first use.
+// first use. When Deps.Shares is set, the host owns the *sql.DB lifecycle, so
+// we consult s.shares() each call and re-adapt if the pointer changed.
 func (s *store) index() (orm.DB, error) {
+	if s.shares != nil {
+		raw, err := s.shares()
+		if err != nil {
+			return nil, fmt.Errorf("agent: open share index: %w", err)
+		}
+		s.mu.Lock()
+		if s.keys.db != nil && s.keys.raw == raw {
+			db := s.keys.db
+			s.mu.Unlock()
+			return db, nil
+		}
+		db, err := orm.AdaptSQL(raw)
+		if err != nil {
+			s.mu.Unlock()
+			return nil, fmt.Errorf("agent: open share index: %w", err)
+		}
+		if !s.carried {
+			if err := s.carryShares(db); err != nil {
+				s.mu.Unlock()
+				return nil, fmt.Errorf("agent: carry the share index: %w", err)
+			}
+			s.carried = true
+		}
+		s.keys = cachedDB{raw: raw, db: db}
+		s.mu.Unlock()
+		return db, nil
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.keys != nil {
-		return s.keys, nil
+	if s.keys.db != nil {
+		return s.keys.db, nil
 	}
-	var db orm.DB
-	var err error
-	if s.shares != nil {
-		var raw *sql.DB
-		if raw, err = s.shares(); err == nil {
-			db, err = orm.AdaptSQL(raw)
-		}
-	} else {
-		db, err = orm.OpenSQLite(&ormdb.SQLiteDBConfig{
-			Path:   filepath.Join(s.dataDir, "shares.db"),
-			Config: ormdb.SQLiteConfig{BusyTimeout: 5000, JournalMode: "WAL"},
-		})
-	}
+	db, err := orm.OpenSQLite(&ormdb.SQLiteDBConfig{
+		Path:   filepath.Join(s.dataDir, "shares.db"),
+		Config: ormdb.SQLiteConfig{BusyTimeout: 5000, JournalMode: "WAL"},
+	})
 	if err != nil {
 		return nil, fmt.Errorf("agent: open share index: %w", err)
 	}
-	if s.shares != nil {
-		if err := s.carryShares(db); err != nil {
-			return nil, fmt.Errorf("agent: carry the share index: %w", err)
-		}
-	}
-	s.keys = db
+	s.keys = cachedDB{db: db}
 	return db, nil
 }
 
