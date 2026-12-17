@@ -36,7 +36,7 @@ jobs:
     env:
       # Only the two modules not served by proxy.golang.org; public modules stay
       # verified against sum.golang.org.
-      GOPRIVATE: github.com/luxfi/crypto,github.com/zap-proto/*,zap-proto.io/*,hanzo.ai/*
+      GOPRIVATE: lux.network/*,zap-proto.io/*,hanzo.ai/*
     steps:
       - uses: actions/checkout@v4
 
@@ -45,7 +45,7 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      # github.com/luxfi/crypto and github.com/zap-proto/mcp are private on
+      # github.com/zap-proto/mcp is private on
       # GitHub and mirrored publicly on git.hanzo.ai; use a fresh global config
       # so runner state and checkout extraheaders cannot shadow the rewrite.
       - name: Route private Go modules to git.hanzo.ai
@@ -53,8 +53,6 @@ jobs:
           set -euo pipefail
           cfg="${RUNNER_TEMP}/gitconfig-go"
           : > "${cfg}"
-          GIT_CONFIG_GLOBAL="${cfg}" git config --global \
-            url."https://git.hanzo.ai/luxfi/crypto".insteadOf "https://github.com/luxfi/crypto"
           GIT_CONFIG_GLOBAL="${cfg}" git config --global \
             url."https://git.hanzo.ai/zap-proto/mcp".insteadOf "https://github.com/zap-proto/mcp"
           {

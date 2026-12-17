@@ -16,7 +16,7 @@ import (
 
 	openai "github.com/hanzoai/go-openai"
 	"hanzo.ai/orm"
-	luxlog "github.com/luxfi/log"
+	luxlog "lux.network/log"
 	fiber "zap-proto.io/fiber/v3"
 	"zap-proto.io/zip"
 )

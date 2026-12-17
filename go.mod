@@ -4,10 +4,10 @@ go 1.27.1
 
 require (
 	github.com/hanzoai/go-openai v1.41.0
-	github.com/luxfi/log v1.5.0
 	hanzo.ai/orm v0.6.46
+	lux.network/log v1.6.5
 	zap-proto.io/fiber/v3 v3.4.2
-	zap-proto.io/zip v1.37.50
+	zap-proto.io/zip v1.37.51
 )
 
 require (
@@ -19,6 +19,8 @@ require (
 	github.com/dunglas/httpsfv v1.1.1 // indirect
 	github.com/dustin/go-humanize v1.0.1 // indirect
 	github.com/fasthttp/websocket v1.5.12 // indirect
+	github.com/go-logr/logr v1.4.3 // indirect
+	github.com/go-logr/stdr v1.2.2 // indirect
 	github.com/go-sql-driver/mysql v1.8.1 // indirect
 	github.com/gofiber/schema v1.7.1 // indirect
 	github.com/gofiber/utils/v2 v2.0.4 // indirect
@@ -27,12 +29,7 @@ require (
 	github.com/grandcat/zeroconf v1.0.0 // indirect
 	github.com/hanzokv/go/v9 v9.22.0 // indirect
 	github.com/klauspost/compress v1.18.6 // indirect
-	github.com/luxfi/accel v1.2.4 // indirect
-	github.com/luxfi/crypto v1.20.2 // indirect
-	github.com/luxfi/mdns v0.1.1 // indirect
-	github.com/luxfi/metric v1.10.0 // indirect
-	github.com/luxfi/zap v1.2.7 // indirect
-	github.com/mattn/go-colorable v0.1.14 // indirect
+	github.com/mattn/go-colorable v0.1.15 // indirect
 	github.com/mattn/go-isatty v0.0.22 // indirect
 	github.com/miekg/dns v1.1.72 // indirect
 	github.com/ncruces/go-strftime v1.0.0 // indirect
@@ -45,6 +42,13 @@ require (
 	github.com/tinylib/msgp v1.6.4 // indirect
 	github.com/valyala/bytebufferpool v1.0.0 // indirect
 	github.com/valyala/fasthttp v1.72.0 // indirect
+	go.opentelemetry.io/auto/sdk v1.2.1 // indirect
+	go.opentelemetry.io/otel v1.44.0 // indirect
+	go.opentelemetry.io/otel/log v0.20.0 // indirect
+	go.opentelemetry.io/otel/metric v1.44.0 // indirect
+	go.opentelemetry.io/otel/sdk v1.44.0 // indirect
+	go.opentelemetry.io/otel/sdk/log v0.20.0 // indirect
+	go.opentelemetry.io/otel/trace v1.44.0 // indirect
 	go.uber.org/atomic v1.11.0 // indirect
 	golang.org/x/crypto v0.54.0 // indirect
 	golang.org/x/mod v0.37.0 // indirect
@@ -59,6 +63,11 @@ require (
 	hanzo.ai/dbx v1.17.6 // indirect
 	hanzo.ai/sqlcipher v0.1.2 // indirect
 	hanzo.ai/sqlite v0.5.12 // indirect
+	lux.network/accel v1.3.4 // indirect
+	lux.network/crypto v1.20.17 // indirect
+	lux.network/mdns v0.2.2 // indirect
+	lux.network/metric v1.11.5 // indirect
+	lux.network/zap v1.2.13 // indirect
 	modernc.org/libc v1.72.3 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.11.0 // indirect

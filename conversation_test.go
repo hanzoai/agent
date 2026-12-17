@@ -9,7 +9,7 @@ import (
 
 	openai "github.com/hanzoai/go-openai"
 	"hanzo.ai/orm"
-	luxlog "github.com/luxfi/log"
+	luxlog "lux.network/log"
 	"zap-proto.io/zip"
 )
 

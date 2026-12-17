@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"hanzo.ai/agent/sdk/go/ai"
-	"hanzo.ai/agent/sdk/go/types"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"hanzo.ai/agent/sdk/go/ai"
+	"hanzo.ai/agent/sdk/go/types"
 )
 
 func TestNew(t *testing.T) {

@@ -17,7 +17,7 @@ import (
 
 	"hanzo.ai/orm"
 	ormdb "hanzo.ai/orm/db"
-	luxlog "github.com/luxfi/log"
+	luxlog "lux.network/log"
 )
 
 // Conversation is one persisted chat thread. Org is the owning org — physical

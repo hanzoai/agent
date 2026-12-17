@@ -29,7 +29,7 @@ import (
 	"strings"
 
 	openai "github.com/hanzoai/go-openai"
-	luxlog "github.com/luxfi/log"
+	luxlog "lux.network/log"
 	"zap-proto.io/zip"
 )
 
