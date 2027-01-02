@@ -15,7 +15,7 @@ uv pip install -e . pytest pytest-asyncio rich
 
 - **Research Bot (`examples/research_bot/`)**: Requires `rich` for console formatting.
 - **Custom Model Providers (`examples/model_providers/`)**: Require `EXAMPLE_BASE_URL`, `EXAMPLE_API_KEY`, and `EXAMPLE_MODEL_NAME` environment variables before importing or running.
-- **Computer Use (`examples/tools/computer_use.py`)**: Requires the optional `playwright` package (`uv pip install playwright`).
+- **Computer Use (`examples/tools/computer_use.py`)**: Requires the native `hanzo-browser` CLI (`bun add -g @hanzo/browser`).
 
 ## Running Smoke Tests
 

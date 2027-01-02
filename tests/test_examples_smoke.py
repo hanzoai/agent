@@ -284,11 +284,10 @@ def test_custom_provider_examples_import_with_env(
     assert mod is not None
 
 
-def test_computer_use_example_import_or_skip() -> None:
-    """Verify computer_use example imports cleanly when optional playwright is installed."""
-    pytest.importorskip("playwright")
+def test_computer_use_example_imports_cleanly() -> None:
+    """Verify computer_use example imports cleanly using native hanzo-browser (no playwright)."""
     mod = importlib.import_module("examples.tools.computer_use")
-    assert mod is not None
+    assert hasattr(mod, "LocalHanzoBrowserComputer")
 
 
 @pytest.mark.asyncio
