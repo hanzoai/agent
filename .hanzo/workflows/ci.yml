@@ -31,7 +31,7 @@ on:
 
 jobs:
   go:
-    runs-on: [linux-amd64]
+    runs-on: [linux]
     timeout-minutes: 30
     env:
       # Only the two modules not served by proxy.golang.org; public modules stay
@@ -76,7 +76,7 @@ jobs:
       - run: go test ./...
 
   python:
-    runs-on: [linux-amd64]
+    runs-on: [linux]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -103,7 +103,7 @@ jobs:
   # Both are facts about the built wheel, which neither job above installs, so
   # build it and install it the way a user does, at both ends of the classifiers.
   wheel:
-    runs-on: [linux-amd64]
+    runs-on: [linux]
     timeout-minutes: 15
     strategy:
       fail-fast: false
