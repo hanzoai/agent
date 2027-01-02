@@ -9,7 +9,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   publish:
-    runs-on: [light-linux]
+    runs-on: [ramfs]
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
