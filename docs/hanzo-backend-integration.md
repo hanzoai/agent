@@ -309,6 +309,6 @@ All requests through the Router are automatically logged to the Cloud dashboard:
 
 ## Support
 
-- GitHub Issues: https://github.com/hanzoai/agent/issues
+- Issues: https://factory.hanzo.ai/hanzoai/agent/issues
 - Documentation: https://docs.hanzo.ai
 - Email: support@hanzo.ai

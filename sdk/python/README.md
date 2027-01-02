@@ -5,15 +5,15 @@ The Hanzo Agents SDK provides a production-ready Python interface for registerin
 ## Installation
 
 ```bash
-pip install hanzo-agents
+uv add hanzo-agents
 ```
 
 To work on the SDK locally:
 
 ```bash
-git clone https://github.com/hanzoai/agent.git
-cd hanzo-agents/sdk/python
-python -m pip install -e .[dev]
+git clone git@git.zt:hanzoai/agent.git
+cd agent/sdk/python
+uv sync --extra dev
 ```
 
 ## Quick Start
